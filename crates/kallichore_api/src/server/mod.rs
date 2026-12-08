@@ -367,6 +367,10 @@ where
                                             .expect("impossible to fail to serialize");
                                         *response.body_mut() = body_from_string(body);
                                     }
+                                    ClientHeartbeatResponse::Unauthorized => {
+                                        *response.status_mut() = StatusCode::from_u16(401)
+                                            .expect("Unable to turn 401 into a StatusCode");
+                                    }
                                 },
                                 Err(_) => {
                                     // Application code returned an error. This should not happen, as the implementation should
@@ -433,6 +437,10 @@ where
                                     .expect("impossible to fail to serialize");
                                 *response.body_mut() = body_from_string(body);
                             }
+                            GetServerConfigurationResponse::Unauthorized => {
+                                *response.status_mut() = StatusCode::from_u16(401)
+                                    .expect("Unable to turn 401 into a StatusCode");
+                            }
                         },
                         Err(_) => {
                             // Application code returned an error. This should not happen, as the implementation should
@@ -474,6 +482,10 @@ where
                                 let body = serde_json::to_string(&body)
                                     .expect("impossible to fail to serialize");
                                 *response.body_mut() = body_from_string(body);
+                            }
+                            ListSessionsResponse::Unauthorized => {
+                                *response.status_mut() = StatusCode::from_u16(401)
+                                    .expect("Unable to turn 401 into a StatusCode");
                             }
                         },
                         Err(_) => {
@@ -866,6 +878,10 @@ where
                                         let body = serde_json::to_string(&body)
                                             .expect("impossible to fail to serialize");
                                         *response.body_mut() = body_from_string(body);
+                                    }
+                                    SetServerConfigurationResponse::Unauthorized => {
+                                        *response.status_mut() = StatusCode::from_u16(401)
+                                            .expect("Unable to turn 401 into a StatusCode");
                                     }
                                 },
                                 Err(_) => {
@@ -1645,6 +1661,10 @@ where
                             GetSessionResponse::SessionNotFound => {
                                 *response.status_mut() = StatusCode::from_u16(404)
                                     .expect("Unable to turn 404 into a StatusCode");
+                            }
+                            GetSessionResponse::Unauthorized => {
+                                *response.status_mut() = StatusCode::from_u16(401)
+                                    .expect("Unable to turn 401 into a StatusCode");
                             }
                         },
                         Err(_) => {

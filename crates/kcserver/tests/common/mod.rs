@@ -86,34 +86,10 @@ impl ServerConfig {
 }
 
 async fn create_server_process(config: ServerConfig) -> Child {
-    // Try to use pre-built binary first, fall back to cargo run
-    let binary_path = std::env::current_dir()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("target/debug/kcserver")
-        .with_extension(if cfg!(windows) { "exe" } else { "" });
-
-    let mut cmd = if binary_path.exists() {
-        println!("Using pre-built binary at: {:?}", binary_path);
-        let mut c = Command::new(&binary_path);
-        c.args(&config.args);
-        c
-    } else {
-        println!("Pre-built binary not found, using cargo run");
-        let mut c = Command::new("cargo");
-        let mut args = vec![
-            "run".to_string(),
-            "--bin".to_string(),
-            "kcserver".to_string(),
-            "--".to_string(),
-        ];
-        args.extend(config.args);
-        c.args(&args);
-        c
-    };
+    // The binary Cargo built for this test run, never one left in a target
+    // folder by an earlier build of other source.
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_kcserver"));
+    cmd.args(&config.args);
 
     // Capture output for debugging if needed
     cmd.stdout(Stdio::piped());

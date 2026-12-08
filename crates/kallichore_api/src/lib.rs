@@ -28,9 +28,12 @@ mod auth;
 pub use auth::{AuthenticationApi, Claims};
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[must_use]
 pub enum ClientHeartbeatResponse {
     /// Heartbeat received
     HeartbeatReceived(serde_json::Value),
+    /// Unauthorized
+    Unauthorized,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -40,12 +43,17 @@ pub enum GetServerConfigurationResponse {
     TheCurrentServerConfiguration(models::ServerConfiguration),
     /// Failed to get configuration
     FailedToGetConfiguration(models::Error),
+    /// Unauthorized
+    Unauthorized,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[must_use]
 pub enum ListSessionsResponse {
     /// List of active sessions
     ListOfActiveSessions(models::SessionList),
+    /// Unauthorized
+    Unauthorized,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -86,6 +94,8 @@ pub enum SetServerConfigurationResponse {
     ConfigurationUpdated(serde_json::Value),
     /// Error
     Error(models::Error),
+    /// Unauthorized
+    Unauthorized,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -186,6 +196,8 @@ pub enum GetSessionResponse {
     FailedToGetSession(models::Error),
     /// Session not found
     SessionNotFound,
+    /// Unauthorized
+    Unauthorized,
 }
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]

@@ -1057,7 +1057,10 @@ async fn test_kernel_session_shutdown() {
     println!("Sessions after shutdown: {:?}", sessions_after);
 
     // Check that the session is no longer listed as active
-    let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions_after;
+    let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions_after
+    else {
+        panic!("Failed to list sessions");
+    };
     let found_session = session_list
         .sessions
         .iter()
@@ -1156,7 +1159,10 @@ async fn test_kernel_session_restart_basic() {
 
     println!("Sessions after restart: {:?}", sessions_after);
 
-    let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions_after;
+    let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions_after
+    else {
+        panic!("Failed to list sessions");
+    };
     let session_found = session_list
         .sessions
         .iter()
@@ -1244,7 +1250,10 @@ async fn test_kernel_session_restart_with_environment_changes() {
 
     println!("Sessions after restart: {:?}", sessions_after);
 
-    let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions_after;
+    let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions_after
+    else {
+        panic!("Failed to list sessions");
+    };
     let session_found = session_list
         .sessions
         .iter()
@@ -1380,7 +1389,10 @@ async fn test_multiple_session_shutdown_restart_cycle() {
     println!("Sessions after operations: {:?}", sessions_after);
 
     // First session should be gone, second should still be active
-    let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions_after;
+    let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions_after
+    else {
+        panic!("Failed to list sessions");
+    };
     let first_session_found = session_list
         .sessions
         .iter()
@@ -1499,7 +1511,10 @@ async fn test_kernel_starts_with_bad_shell_env_var() {
             .await
             .expect("Failed to get sessions list");
 
-        let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions;
+        let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions
+        else {
+            panic!("Failed to list sessions");
+        };
         let session_found = session_list
             .sessions
             .iter()

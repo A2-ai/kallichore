@@ -69,7 +69,10 @@ async fn test_kill_session_terminates_process() {
         let kallichore_api::ListSessionsResponse::ListOfActiveSessions(list) = client
             .list_sessions()
             .await
-            .expect("failed to list sessions");
+            .expect("failed to list sessions")
+        else {
+            panic!("failed to list sessions");
+        };
         let pid = list
             .sessions
             .iter()
