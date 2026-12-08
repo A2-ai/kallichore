@@ -1160,36 +1160,38 @@ impl<C> Server<C> {
     ///
     /// # Arguments
     /// - `context`: The context to validate.
+    /// - `route`: The operation the request asked for, for the log.
     ///
     /// # Returns
     ///
     /// True if the token is valid or not required, false otherwise. The server
     /// can be run in no-auth mode by using the `--token none` option.
-    fn validate_token<D: Has<Option<AuthData>>>(&self, context: &D) -> bool {
+    ///
+    /// A refusal is logged with the route and whether a bearer token was
+    /// given, never with what the request supplied: a client that sent the
+    /// wrong token may have sent a valid credential for something else.
+    fn validate_token<D: Has<Option<AuthData>>>(&self, context: &D, route: &str) -> bool {
         // Validate the bearer token
         if let Some(token) = &self.token {
-            let auth_data = context.get();
-            let data = match auth_data {
-                Some(data) => data,
-                None => {
-                    log::warn!(
-                        "Rejecting request with no authentication data; expected Bearer token"
-                    );
-                    return false;
-                }
-            };
-            match data {
-                AuthData::Bearer(bearer) => {
+            match context.get() {
+                Some(AuthData::Bearer(bearer)) => {
                     if bearer != token {
                         log::warn!(
-                            "Rejecting request; invalid Bearer token '{}' supplied",
-                            bearer
+                            "Rejecting {} request: the bearer token given is not valid",
+                            route
                         );
                         return false;
                     }
                 }
-                _ => {
-                    log::warn!("Rejecting request; expected Bearer token, got {:?}", data);
+                Some(_) => {
+                    log::warn!(
+                        "Rejecting {} request: credentials other than a bearer token given",
+                        route
+                    );
+                    return false;
+                }
+                None => {
+                    log::warn!("Rejecting {} request: no bearer token given", route);
                     return false;
                 }
             }
@@ -1240,7 +1242,7 @@ where
             ctx_span.get().0.clone(),
         );
 
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "get_session_history") {
             return Ok(GetSessionHistoryResponse::Unauthorized);
         }
 
@@ -1290,7 +1292,7 @@ where
             );
 
             // Token validation
-            if !self.validate_token(context) {
+            if !self.validate_token(context, "new_session") {
                 return Ok(NewSessionResponse::Unauthorized);
             }
 
@@ -1439,7 +1441,7 @@ where
         );
 
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "adopt_session") {
             return Ok(AdoptSessionResponse::Unauthorized);
         }
 
@@ -1479,7 +1481,7 @@ where
         );
 
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "delete_session") {
             return Ok(DeleteSessionResponse::Unauthorized);
         }
 
@@ -1546,7 +1548,7 @@ where
         info!("upgrade to websocket: {}", session_id);
 
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "channels_upgrade") {
             log::warn!(
                 "channels_upgrade: token validation failed for session {}",
                 session_id
@@ -1615,7 +1617,7 @@ where
         );
 
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "connection_info") {
             return Ok(ConnectionInfoResponse::Unauthorized);
         }
 
@@ -1652,7 +1654,7 @@ where
             ctx_span.get().0.clone(),
         );
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "kill_session") {
             return Ok(KillSessionResponse::Unauthorized);
         }
 
@@ -1719,7 +1721,7 @@ where
         );
 
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "start_session") {
             return Ok(StartSessionResponse::Unauthorized);
         }
 
@@ -1766,7 +1768,7 @@ where
         );
 
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "execute_code") {
             return Ok(ExecuteCodeResponse::Unauthorized);
         }
 
@@ -1841,7 +1843,7 @@ where
         );
 
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "interrupt_session") {
             return Ok(InterruptSessionResponse::Unauthorized);
         }
 
@@ -1880,7 +1882,7 @@ where
         );
 
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "restart_session") {
             return Ok(RestartSessionResponse::Unauthorized);
         }
 
@@ -2029,7 +2031,7 @@ where
             ctx_span.get().0.clone(),
         );
 
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "register_mcp_workspace") {
             return Ok(RegisterMcpWorkspaceResponse::Unauthorized);
         }
 
@@ -2082,7 +2084,7 @@ where
             ctx_span.get().0.clone(),
         );
 
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "deregister_mcp_workspace") {
             return Ok(DeregisterMcpWorkspaceResponse::Unauthorized);
         }
 
@@ -2107,7 +2109,7 @@ where
         workspace_id: String,
         context: &C,
     ) -> Result<McpWorkspaceChannelResponse, ApiError> {
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "mcp_workspace_channel") {
             return Ok(McpWorkspaceChannelResponse::Unauthorized);
         }
         if !self.mcp.registry.contains(&workspace_id).await {
@@ -2157,7 +2159,7 @@ where
         );
 
         // Token validation
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "shutdown_server") {
             return Ok(ShutdownServerResponse::Unauthorized);
         }
 
@@ -2496,7 +2498,7 @@ impl<C> Server<C> {
     where
         C: Has<Option<AuthData>>,
     {
-        if !self.validate_token(context) {
+        if !self.validate_token(context, "handle_mcp_workspace_channel_request") {
             return Ok(text_response(
                 StatusCode::UNAUTHORIZED,
                 "Unauthorized".to_string(),
