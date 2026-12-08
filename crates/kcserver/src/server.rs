@@ -1219,6 +1219,11 @@ where
             session_id,
             ctx_span.get().0.clone(),
         );
+
+        if !self.validate_token(context, "get_session") {
+            return Ok(GetSessionResponse::Unauthorized);
+        }
+
         let session = match self.find_session(session_id.clone()) {
             Some(kernel_session) => kernel_session,
             None => {
@@ -1257,6 +1262,10 @@ where
     async fn list_sessions(&self, context: &C) -> Result<ListSessionsResponse, ApiError> {
         let ctx_span: &dyn Has<XSpanIdString> = context;
         info!("list_sessions - X-Span-ID: {:?}", ctx_span.get().0.clone(),);
+
+        if !self.validate_token(context, "list_sessions") {
+            return Ok(ListSessionsResponse::Unauthorized);
+        }
 
         // Make a copy of the active session list to avoid holding the lock
         let sessions = {
@@ -2132,6 +2141,11 @@ where
             "client_heartbeat - X-Span-ID: {:?}",
             ctx_span.get().0.clone()
         );
+
+        if !self.validate_token(context, "client_heartbeat") {
+            return Ok(ClientHeartbeatResponse::Unauthorized);
+        }
+
         let process_id = match client_heartbeat.process_id {
             Some(pid) => Some(pid as u32),
             None => None,
@@ -2190,6 +2204,10 @@ where
             ctx_span.get().0.clone()
         );
 
+        if !self.validate_token(context, "get_server_configuration") {
+            return Ok(kallichore_api::GetServerConfigurationResponse::Unauthorized);
+        }
+
         // Read the idle_shutdown_hours from the shared value
         let idle_hours = {
             // Get a lock on the value and read it
@@ -2247,6 +2265,10 @@ where
             "set_server_configuration - X-Span-ID: {:?}",
             ctx_span.get().0.clone()
         );
+
+        if !self.validate_token(context, "set_server_configuration") {
+            return Ok(kallichore_api::SetServerConfigurationResponse::Unauthorized);
+        }
 
         // Check if idle_shutdown_hours is provided in the configuration
         if let Some(idle_hours) = configuration.idle_shutdown_hours {
@@ -2362,10 +2384,20 @@ impl<C> Server<C> {
         &self,
         request: hyper::Request<Incoming>,
         session_id: String,
-        _context: &C,
-    ) -> Result<Response<BoxBody<bytes::Bytes, std::io::Error>>, ApiError> {
-        // TODO: This should also validate the bearer token to initiate the
-        // websocket connection
+        context: &C,
+    ) -> Result<Response<BoxBody<bytes::Bytes, std::io::Error>>, ApiError>
+    where
+        C: Has<Option<AuthData>>,
+    {
+        // On TCP the upgrade is handled here rather than by `channels_upgrade`,
+        // so the bearer token is checked here too.
+        if !self.validate_token(context, "channels_upgrade") {
+            return Ok(text_response(
+                StatusCode::UNAUTHORIZED,
+                "Unauthorized".to_string(),
+            ));
+        }
+
         log::debug!(
             "Upgrading channel connection to websocket for session '{}'",
             session_id

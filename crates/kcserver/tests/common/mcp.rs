@@ -81,7 +81,7 @@ pub async fn get(port: u16, path: &str, headers: &[(&str, String)]) -> HttpRespo
 }
 
 /// Make one request to the MCP listener, with no headers but the ones given.
-async fn send(
+pub async fn send(
     method: &str,
     port: u16,
     path: &str,

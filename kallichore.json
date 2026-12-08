@@ -15,6 +15,9 @@
       "get": {
         "operationId": "list-sessions",
         "summary": "List active sessions",
+        "security": [
+          "bearerAuth"
+        ],
         "responses": {
           "200": {
             "description": "List of active sessions",
@@ -25,6 +28,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
           }
         }
       },
@@ -84,6 +90,9 @@
       "get": {
         "operationId": "get-session",
         "summary": "Get session details",
+        "security": [
+          "bearerAuth"
+        ],
         "parameters": [
           {
             "name": "session_id",
@@ -120,6 +129,9 @@
             "content": {
               "application/json": {}
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
           }
         }
       },
@@ -710,6 +722,9 @@
       "post": {
         "operationId": "client-heartbeat",
         "summary": "Notify the server that a client is connected",
+        "security": [
+          "bearerAuth"
+        ],
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -729,6 +744,9 @@
                 "schema": {}
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
           }
         }
       }
@@ -737,6 +755,9 @@
       "get": {
         "operationId": "get-server-configuration",
         "summary": "Get the server configuration",
+        "security": [
+          "bearerAuth"
+        ],
         "parameters": [],
         "responses": {
           "200": {
@@ -758,12 +779,18 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
           }
         }
       },
       "post": {
         "operationId": "set-server-configuration",
         "summary": "Change the server configuration",
+        "security": [
+          "bearerAuth"
+        ],
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -793,6 +820,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
           }
         }
       }

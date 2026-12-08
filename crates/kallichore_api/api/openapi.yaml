@@ -20,6 +20,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/sessionList"
           description: List of active sessions
+        "401":
+          content: {}
+          description: Unauthorized
+      security: []
       summary: List active sessions
     put:
       operationId: new-session
@@ -106,6 +110,10 @@ paths:
           content:
             application/json: {}
           description: Session not found
+        "401":
+          content: {}
+          description: Unauthorized
+      security: []
       summary: Get session details
   /sessions/{session_id}/start:
     post:
@@ -477,6 +485,10 @@ paths:
             application/json:
               schema: {}
           description: Heartbeat received
+        "401":
+          content: {}
+          description: Unauthorized
+      security: []
       summary: Notify the server that a client is connected
   /server_configuration:
     get:
@@ -495,6 +507,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/error"
           description: Failed to get configuration
+        "401":
+          content: {}
+          description: Unauthorized
+      security: []
       summary: Get the server configuration
     post:
       operationId: set-server-configuration
@@ -517,6 +533,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/error"
           description: Error
+        "401":
+          content: {}
+          description: Unauthorized
+      security: []
       summary: Change the server configuration
   /mcp/workspaces:
     post:

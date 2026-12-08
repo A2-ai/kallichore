@@ -421,6 +421,7 @@ where
 
                 Ok(ClientHeartbeatResponse::HeartbeatReceived(body))
             }
+            401 => Ok(ClientHeartbeatResponse::Unauthorized),
             code => {
                 let headers = response.headers().clone();
                 let body = http_body_util::BodyExt::collect(response.into_body())
@@ -528,6 +529,7 @@ where
                     body,
                 ))
             }
+            401 => Ok(GetServerConfigurationResponse::Unauthorized),
             code => {
                 let headers = response.headers().clone();
                 let body = http_body_util::BodyExt::collect(response.into_body())
@@ -614,6 +616,7 @@ where
 
                 Ok(ListSessionsResponse::ListOfActiveSessions(body))
             }
+            401 => Ok(ListSessionsResponse::Unauthorized),
             code => {
                 let headers = response.headers().clone();
                 let body = http_body_util::BodyExt::collect(response.into_body())
@@ -1066,6 +1069,7 @@ where
 
                 Ok(SetServerConfigurationResponse::Error(body))
             }
+            401 => Ok(SetServerConfigurationResponse::Unauthorized),
             code => {
                 let headers = response.headers().clone();
                 let body = http_body_util::BodyExt::collect(response.into_body())
@@ -1954,6 +1958,7 @@ where
                 Ok(GetSessionResponse::FailedToGetSession(body))
             }
             404 => Ok(GetSessionResponse::SessionNotFound),
+            401 => Ok(GetSessionResponse::Unauthorized),
             code => {
                 let headers = response.headers().clone();
                 let body = http_body_util::BodyExt::collect(response.into_body())

@@ -96,7 +96,10 @@ async fn test_resource_usage_populated() {
             .await
             .expect("Failed to list sessions");
 
-        let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions;
+        let kallichore_api::ListSessionsResponse::ListOfActiveSessions(session_list) = sessions
+        else {
+            panic!("Failed to list sessions");
+        };
         let session = session_list
             .sessions
             .iter()
