@@ -186,27 +186,10 @@ pub fn stop_server(child: &mut Child) {
 
 /// Create a server command for testing with common options
 pub fn create_server_command(args: &[&str]) -> Command {
-    let binary_path = std::env::current_dir()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("target/debug/kcserver")
-        .with_extension(if cfg!(windows) { "exe" } else { "" });
-
-    let mut cmd = if binary_path.exists() {
-        println!("Using pre-built binary at: {:?}", binary_path);
-        let mut c = Command::new(&binary_path);
-        c.args(args);
-        c
-    } else {
-        println!("Pre-built binary not found, using cargo run");
-        let mut c = Command::new("cargo");
-        c.args(&["run", "--bin", "kcserver", "--"]);
-        c.args(args);
-        c
-    };
+    // The binary Cargo built for this test run, never one left in a target
+    // folder by an earlier build of other source.
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_kcserver"));
+    cmd.args(args);
 
     cmd.stdout(Stdio::piped());
     cmd.stderr(Stdio::piped());

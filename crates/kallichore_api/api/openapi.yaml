@@ -1206,6 +1206,8 @@ components:
       - working_directory
       type: object
     serverStatus:
+      description: "The server's status. A request without the server's bearer token\
+        \ is answered the version only; the other fields need the token."
       example:
         process_id: 2
         sessions: 0
@@ -1295,14 +1297,6 @@ components:
         mcp:
           $ref: "#/components/schemas/mcpStatus"
       required:
-      - active
-      - busy
-      - busy_seconds
-      - idle_seconds
-      - process_id
-      - sessions
-      - started
-      - uptime_seconds
       - version
       type: object
     resourceUsage:

@@ -6166,29 +6166,36 @@ impl std::convert::TryFrom<hyper::header::HeaderValue>
     }
 }
 
+/// The server's status. A request without the server's bearer token is answered the version only; the other fields need the token.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ServerStatus {
     #[serde(rename = "sessions")]
-    pub sessions: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sessions: Option<i32>,
 
     #[serde(rename = "active")]
-    pub active: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub active: Option<i32>,
 
     #[serde(rename = "busy")]
-    pub busy: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub busy: Option<bool>,
 
     /// The number of seconds all sessions have been idle, or 0 if any session is busy
     #[serde(rename = "idle_seconds")]
-    pub idle_seconds: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idle_seconds: Option<i32>,
 
     /// The number of seconds any session has been busy, or 0 if all sessions are idle
     #[serde(rename = "busy_seconds")]
-    pub busy_seconds: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub busy_seconds: Option<i32>,
 
     /// The number of seconds the server has been running
     #[serde(rename = "uptime_seconds")]
-    pub uptime_seconds: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uptime_seconds: Option<i32>,
 
     /// The version of the server
     #[serde(rename = "version")]
@@ -6196,11 +6203,13 @@ pub struct ServerStatus {
 
     /// The server's operating system process identifier
     #[serde(rename = "process_id")]
-    pub process_id: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub process_id: Option<i32>,
 
     /// An ISO 8601 timestamp of when the server was started
     #[serde(rename = "started")]
-    pub started: chrono::DateTime<chrono::Utc>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started: Option<chrono::DateTime<chrono::Utc>>,
 
     /// A unique identifier generated when the server starts. Clients can compare this against a previously observed value to detect that they are talking to a different server instance (e.g. one that was restarted), and therefore that any persisted bearer token may be stale.
     #[serde(rename = "server_id")]
@@ -6214,27 +6223,17 @@ pub struct ServerStatus {
 
 impl ServerStatus {
     #[allow(clippy::new_without_default)]
-    pub fn new(
-        sessions: i32,
-        active: i32,
-        busy: bool,
-        idle_seconds: i32,
-        busy_seconds: i32,
-        uptime_seconds: i32,
-        version: String,
-        process_id: i32,
-        started: chrono::DateTime<chrono::Utc>,
-    ) -> ServerStatus {
+    pub fn new(version: String) -> ServerStatus {
         ServerStatus {
-            sessions,
-            active,
-            busy,
-            idle_seconds,
-            busy_seconds,
-            uptime_seconds,
+            sessions: None,
+            active: None,
+            busy: None,
+            idle_seconds: None,
+            busy_seconds: None,
+            uptime_seconds: None,
             version,
-            process_id,
-            started,
+            process_id: None,
+            started: None,
             server_id: None,
             mcp: None,
         }
@@ -6247,22 +6246,29 @@ impl ServerStatus {
 impl std::fmt::Display for ServerStatus {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let params: Vec<Option<String>> = vec![
-            Some("sessions".to_string()),
-            Some(self.sessions.to_string()),
-            Some("active".to_string()),
-            Some(self.active.to_string()),
-            Some("busy".to_string()),
-            Some(self.busy.to_string()),
-            Some("idle_seconds".to_string()),
-            Some(self.idle_seconds.to_string()),
-            Some("busy_seconds".to_string()),
-            Some(self.busy_seconds.to_string()),
-            Some("uptime_seconds".to_string()),
-            Some(self.uptime_seconds.to_string()),
+            self.sessions
+                .as_ref()
+                .map(|sessions| ["sessions".to_string(), sessions.to_string()].join(",")),
+            self.active
+                .as_ref()
+                .map(|active| ["active".to_string(), active.to_string()].join(",")),
+            self.busy
+                .as_ref()
+                .map(|busy| ["busy".to_string(), busy.to_string()].join(",")),
+            self.idle_seconds.as_ref().map(|idle_seconds| {
+                ["idle_seconds".to_string(), idle_seconds.to_string()].join(",")
+            }),
+            self.busy_seconds.as_ref().map(|busy_seconds| {
+                ["busy_seconds".to_string(), busy_seconds.to_string()].join(",")
+            }),
+            self.uptime_seconds.as_ref().map(|uptime_seconds| {
+                ["uptime_seconds".to_string(), uptime_seconds.to_string()].join(",")
+            }),
             Some("version".to_string()),
             Some(self.version.to_string()),
-            Some("process_id".to_string()),
-            Some(self.process_id.to_string()),
+            self.process_id
+                .as_ref()
+                .map(|process_id| ["process_id".to_string(), process_id.to_string()].join(",")),
             // Skipping non-primitive type started in query parameter serialization
             self.server_id
                 .as_ref()
@@ -6381,51 +6387,19 @@ impl std::str::FromStr for ServerStatus {
 
         // Use the intermediate representation to return the struct
         std::result::Result::Ok(ServerStatus {
-            sessions: intermediate_rep
-                .sessions
-                .into_iter()
-                .next()
-                .ok_or_else(|| "sessions missing in ServerStatus".to_string())?,
-            active: intermediate_rep
-                .active
-                .into_iter()
-                .next()
-                .ok_or_else(|| "active missing in ServerStatus".to_string())?,
-            busy: intermediate_rep
-                .busy
-                .into_iter()
-                .next()
-                .ok_or_else(|| "busy missing in ServerStatus".to_string())?,
-            idle_seconds: intermediate_rep
-                .idle_seconds
-                .into_iter()
-                .next()
-                .ok_or_else(|| "idle_seconds missing in ServerStatus".to_string())?,
-            busy_seconds: intermediate_rep
-                .busy_seconds
-                .into_iter()
-                .next()
-                .ok_or_else(|| "busy_seconds missing in ServerStatus".to_string())?,
-            uptime_seconds: intermediate_rep
-                .uptime_seconds
-                .into_iter()
-                .next()
-                .ok_or_else(|| "uptime_seconds missing in ServerStatus".to_string())?,
+            sessions: intermediate_rep.sessions.into_iter().next(),
+            active: intermediate_rep.active.into_iter().next(),
+            busy: intermediate_rep.busy.into_iter().next(),
+            idle_seconds: intermediate_rep.idle_seconds.into_iter().next(),
+            busy_seconds: intermediate_rep.busy_seconds.into_iter().next(),
+            uptime_seconds: intermediate_rep.uptime_seconds.into_iter().next(),
             version: intermediate_rep
                 .version
                 .into_iter()
                 .next()
                 .ok_or_else(|| "version missing in ServerStatus".to_string())?,
-            process_id: intermediate_rep
-                .process_id
-                .into_iter()
-                .next()
-                .ok_or_else(|| "process_id missing in ServerStatus".to_string())?,
-            started: intermediate_rep
-                .started
-                .into_iter()
-                .next()
-                .ok_or_else(|| "started missing in ServerStatus".to_string())?,
+            process_id: intermediate_rep.process_id.into_iter().next(),
+            started: intermediate_rep.started.into_iter().next(),
             server_id: intermediate_rep.server_id.into_iter().next(),
             mcp: intermediate_rep.mcp.into_iter().next(),
         })

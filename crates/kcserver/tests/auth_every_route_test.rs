@@ -6,12 +6,13 @@
 //
 
 //! Every operation of the API requires the server's bearer token when the
-//! server has one, except `GET /status`, which is open by design.
+//! server has one, except `GET /status`, which answers a request without it
+//! with the server's version only.
 
 #[path = "common/mod.rs"]
 mod common;
 
-use common::mcp::send;
+use common::mcp::{send, HttpResponse};
 use common::test_utils::{cleanup_spawned_server, create_server_command, HandshakeListener};
 use hyper::StatusCode;
 use serde_json::Value;
@@ -156,7 +157,7 @@ const ROUTES: &[Route] = &[
     },
     Route {
         // Open by design: it is what a client polls to see that the server is
-        // up, and it answers no session's details.
+        // up. Without the token it answers the version only.
         operation: "server-status",
         method: "GET",
         path: "/status",
@@ -234,6 +235,20 @@ async fn request(
     workspace_id: &str,
     authorization: Option<String>,
 ) -> StatusCode {
+    send_route(port, route, session_id, workspace_id, authorization)
+        .await
+        .status
+}
+
+/// Send one route's request with the credential given, returning the whole
+/// response.
+async fn send_route(
+    port: u16,
+    route: &Route,
+    session_id: &str,
+    workspace_id: &str,
+    authorization: Option<String>,
+) -> HttpResponse {
     let path = route
         .path
         .replace("{session_id}", session_id)
@@ -251,9 +266,19 @@ async fn request(
         headers.extend(upgrade_headers());
     }
 
-    send(route.method, port, &path, &headers, &body)
-        .await
-        .status
+    send(route.method, port, &path, &headers, &body).await
+}
+
+/// The names of the fields of a JSON object.
+fn keys(body: &str) -> BTreeSet<String> {
+    let value: Value =
+        serde_json::from_str(body).unwrap_or_else(|e| panic!("Not JSON ({}): {}", e, body));
+    value
+        .as_object()
+        .unwrap_or_else(|| panic!("Not an object: {}", body))
+        .keys()
+        .cloned()
+        .collect()
 }
 
 #[test]
@@ -366,6 +391,45 @@ async fn test_every_route_requires_the_bearer_token() {
         }
     }
 
+    // The open route tells a request without the token that the server is up
+    // and its version, and nothing else; the token gets the whole status.
+    let server_status = ROUTES
+        .iter()
+        .find(|r| r.operation == "server-status")
+        .expect("No such route");
+    let version_only = BTreeSet::from(["version".to_string()]);
+    let whole: BTreeSet<String> = [
+        "sessions",
+        "active",
+        "busy",
+        "idle_seconds",
+        "busy_seconds",
+        "uptime_seconds",
+        "version",
+        "process_id",
+        "started",
+        "server_id",
+        "mcp",
+    ]
+    .iter()
+    .map(|k| k.to_string())
+    .collect();
+    let mut status_answers = Vec::new();
+    for (label, credential, expected) in [
+        ("wrong token", wrong.clone(), &version_only),
+        ("no token", None, &version_only),
+        ("right token", right.clone(), &whole),
+    ] {
+        let response = send_route(port, server_status, "", "", credential).await;
+        println!(
+            "GET /status {:12} {} {}",
+            label, response.status, response.body
+        );
+        if response.status != StatusCode::OK || &keys(&response.body) != expected {
+            status_answers.push(format!("{}: {} {}", label, response.status, response.body));
+        }
+    }
+
     // The right token gets past authentication on every route. The session
     // and workspace named don't exist, except for the listing and creation,
     // so nothing is started, ended or changed.
@@ -397,6 +461,11 @@ async fn test_every_route_requires_the_bearer_token() {
         not_refused.is_empty(),
         "Routes that did not refuse a request without the right token:\n{}",
         not_refused.join("\n")
+    );
+    assert!(
+        status_answers.is_empty(),
+        "GET /status answered other fields than expected:\n{}",
+        status_answers.join("\n")
     );
     assert!(
         refused.is_empty(),

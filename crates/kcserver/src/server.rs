@@ -1171,34 +1171,25 @@ impl<C> Server<C> {
     /// given, never with what the request supplied: a client that sent the
     /// wrong token may have sent a valid credential for something else.
     fn validate_token<D: Has<Option<AuthData>>>(&self, context: &D, route: &str) -> bool {
-        // Validate the bearer token
-        if let Some(token) = &self.token {
-            match context.get() {
-                Some(AuthData::Bearer(bearer)) => {
-                    if bearer != token {
-                        log::warn!(
-                            "Rejecting {} request: the bearer token given is not valid",
-                            route
-                        );
-                        return false;
-                    }
-                }
-                Some(_) => {
-                    log::warn!(
-                        "Rejecting {} request: credentials other than a bearer token given",
-                        route
-                    );
-                    return false;
-                }
-                None => {
-                    log::warn!("Rejecting {} request: no bearer token given", route);
-                    return false;
-                }
+        match self.token_refusal(context) {
+            None => true,
+            Some(reason) => {
+                log::warn!("Rejecting {} request: {}", route, reason);
+                false
             }
         }
+    }
 
-        // If we got here, the token is valid or not required
-        return true;
+    /// Why the context's credentials would be refused, or `None` if they are
+    /// the server's bearer token or no token is required. Logs nothing.
+    fn token_refusal<D: Has<Option<AuthData>>>(&self, context: &D) -> Option<&'static str> {
+        let token = self.token.as_ref()?;
+        match context.get() {
+            Some(AuthData::Bearer(bearer)) if bearer == token => None,
+            Some(AuthData::Bearer(_)) => Some("the bearer token given is not valid"),
+            Some(_) => Some("credentials other than a bearer token given"),
+            None => Some("no bearer token given"),
+        }
     }
 }
 
@@ -1922,8 +1913,18 @@ where
 
     async fn server_status(
         &self,
-        _context: &C,
+        context: &C,
     ) -> Result<kallichore_api::ServerStatusResponse, ApiError> {
+        // Open to a request without the token, so a client can see that the
+        // server is up and which version it is; the rest needs the token.
+        if self.token_refusal(context).is_some() {
+            return Ok(
+                kallichore_api::ServerStatusResponse::ServerStatusAndInformation(
+                    ServerStatus::new(env!("CARGO_PKG_VERSION").to_string()),
+                ),
+            );
+        }
+
         // Make a copy of the active session list to avoid holding the lock
         let sessions = {
             let sessions = self.kernel_sessions.read().unwrap();
@@ -2010,14 +2011,14 @@ where
         let uptime_seconds = now_instant.duration_since(self.started_time).as_secs();
 
         let resp = ServerStatus {
-            busy,
-            idle_seconds,
-            busy_seconds,
-            sessions: sessions.len() as i32,
-            process_id: std::process::id() as i32,
-            active,
-            started: started_datetime,
-            uptime_seconds: uptime_seconds as i32,
+            busy: Some(busy),
+            idle_seconds: Some(idle_seconds),
+            busy_seconds: Some(busy_seconds),
+            sessions: Some(sessions.len() as i32),
+            process_id: Some(std::process::id() as i32),
+            active: Some(active),
+            started: Some(started_datetime),
+            uptime_seconds: Some(uptime_seconds as i32),
             version: env!("CARGO_PKG_VERSION").to_string(),
             server_id: Some(self.server_id.clone()),
             mcp: Some(self.mcp.status().await),
@@ -2614,9 +2615,22 @@ impl<C> Server<C> {
             std::process::id().hash(&mut hasher);
             hasher.finish()
         };
-        let socket_path = self
-            .get_socket_directory()
-            .join(format!("kcs-{:x}.sock", hash));
+        // Whoever can connect to the socket can attach to the session, so it
+        // goes in a folder only this user can enter.
+        let socket_dir = match crate::private_file::private_directory(&self.get_socket_directory())
+        {
+            Ok(dir) => dir,
+            Err(e) => {
+                let error_msg = format!("Cannot create session socket: {}", e);
+                log::error!("create_domain_socket_channel: {}", error_msg);
+                return Ok(ChannelsUpgradeResponse::InvalidRequest(models::Error {
+                    message: error_msg,
+                    code: "socket_dir_error".to_string(),
+                    details: None,
+                }));
+            }
+        };
+        let socket_path = socket_dir.join(format!("kcs-{:x}.sock", hash));
 
         let path_str = socket_path.to_string_lossy();
         if path_str.len() > crate::transport::UNIX_SOCKET_PATH_MAX {

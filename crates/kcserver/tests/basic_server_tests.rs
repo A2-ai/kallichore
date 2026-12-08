@@ -26,7 +26,8 @@ async fn test_server_starts_and_responds() {
     match response {
         ServerStatusResponse::ServerStatusAndInformation(status) => {
             assert_eq!(status.version, env!("CARGO_PKG_VERSION"));
-            assert!(status.sessions >= 0);
+            // With no token configured, the whole status is given.
+            assert!(status.sessions.expect("No session count") >= 0);
         }
         ServerStatusResponse::Error(err) => {
             panic!("Server returned error: {:?}", err);
