@@ -41,8 +41,12 @@ jobs:
                   python -m pip install --upgrade pip
                   pip install ipykernel
 
+            # The Rust release this fork is built and tested with. A newer stable
+            # can add lints that kallichore_api's generated code denies.
             - name: Install Rust toolchain
-              uses: dtolnay/rust-toolchain@stable
+              uses: dtolnay/rust-toolchain@master
+              with:
+                  toolchain: 1.99.1
 
             - name: Install dependencies (Linux)
               if: matrix.platform == 'linux'
