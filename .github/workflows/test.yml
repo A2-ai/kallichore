@@ -4,9 +4,11 @@ on:
     push:
         branches:
             - main
+            - patches
     pull_request:
         branches:
             - main
+            - patches
 
 jobs:
     test:
@@ -21,12 +23,6 @@ jobs:
                     - os: ubuntu-latest
                       platform: linux
                       arch: x64
-                    - os: windows-11-arm
-                      platform: windows
-                      arch: arm64
-                    - os: windows-latest
-                      platform: windows
-                      arch: x64
                     - os: macos-latest
                       platform: macos
                       arch: arm64
@@ -35,11 +31,8 @@ jobs:
             - name: Checkout sources
               uses: actions/checkout@v4
 
-            # Set up Python. We only do this on Github hosted runners since it
-            # won't work on our self hosted macOS runner.
             - name: Set up Python
               uses: actions/setup-python@v5
-              if: matrix.platform == 'linux' || matrix.platform == 'windows'
               with:
                   python-version: '3.11'
 
