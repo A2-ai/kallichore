@@ -10,7 +10,6 @@
 
 #![allow(missing_docs)]
 
-use std::fs::File;
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
@@ -351,7 +350,10 @@ async fn main() {
                 WriteLogger::new(
                     log_level,
                     Config::default(),
-                    File::create(log_file).unwrap(),
+                    private_file::create_log(log_file).unwrap_or_else(|err| {
+                        eprintln!("Failed to open log file: {}", err);
+                        std::process::exit(1);
+                    }),
                 ),
             ]) {
                 // Consider it a fatal error if we can't initialize logging
