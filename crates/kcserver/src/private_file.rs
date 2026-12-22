@@ -50,6 +50,39 @@ pub fn create<P: AsRef<Path>>(path: P) -> io::Result<File> {
     }
 }
 
+/// Open a private log, preserving its inode if it already exists. Unlike a
+/// temporary key file, the path is supplied by the user and must never be
+/// unlinked. Check the opened file before changing its mode or contents.
+pub fn create_log(path: impl AsRef<Path>) -> io::Result<File> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(path)?;
+        let meta = file.metadata()?;
+        if !meta.is_file() || meta.uid() != effective_uid() || meta.nlink() != 1 {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "The log must be a regular file owned by this user with a single link",
+            ));
+        }
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        file.set_len(0)?;
+        Ok(file)
+    }
+
+    #[cfg(not(unix))]
+    {
+        File::create(path)
+    }
+}
+
 /// The user the server runs as.
 #[cfg(unix)]
 #[allow(unsafe_code)]
@@ -111,6 +144,41 @@ mod tests {
     /// The permission bits of a file.
     fn mode(path: &Path) -> u32 {
         std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    #[test]
+    fn logs_are_private_and_reopened_in_place() {
+        use std::os::unix::fs::MetadataExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("server.log");
+        let mut log = create_log(&path).unwrap();
+        assert_eq!(mode(&path), 0o600);
+        log.write_all(b"old log").unwrap();
+        log.set_permissions(std::fs::Permissions::from_mode(0o644))
+            .unwrap();
+        let next = create_log(&path).unwrap();
+        assert_eq!(
+            next.metadata().unwrap().ino(),
+            log.metadata().unwrap().ino()
+        );
+        assert_eq!(next.metadata().unwrap().len(), 0);
+        assert_eq!(mode(&path), 0o600);
+    }
+
+    #[test]
+    fn logs_refuse_links_and_devices_without_replacing_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("original");
+        let link = dir.path().join("link");
+        std::fs::write(&path, b"keep").unwrap();
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        assert!(create_log(&link).is_err());
+        assert!(link.is_symlink());
+        std::fs::hard_link(&path, dir.path().join("other")).unwrap();
+        assert!(create_log(&path).is_err());
+        assert_eq!(std::fs::read(path).unwrap(), b"keep");
+        assert!(create_log("/dev/null").is_err());
     }
 
     #[test]

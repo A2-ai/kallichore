@@ -213,13 +213,17 @@ separate from the main API transport, because agents need a URL.
   field and in `list_sessions`; all of them are at `GET /sessions/{id}/history` and
   `get_session_history`.
 - Command tools (`get_positron_command_guide`, `list_positron_commands`, `run_positron_command`,
-  `get_plot`) are brokered to a window over `GET /mcp/workspaces/{id}/channel`, a WebSocket that works
+  `run_privileged_positron_command`, `get_plot`) are brokered to a window over `GET /mcp/workspaces/{id}/channel`, a WebSocket that works
   on all three transports. The command catalog and its guide (Positron's `positron-commands` skill,
   sent as markdown pages keyed by path) are cached, so reading and searching work while
   disconnected; running does not. Positron keeps the workspace ID in workspace-scoped state, so two
   windows onto one workspace share a record and attach a frontend channel each; commands go to
   whichever of them reported focus last, and move to a sibling if that window disappears
   mid-request.
+- `run_positron_command` runs only commands Positron marks `read_only` in the catalog;
+  `run_privileged_positron_command` runs the rest. Each request carries `privileged`, and the window
+  refuses a command sent through the wrong tool, so the split holds against a stale catalog.
+  `list_positron_commands` names each command's tool.
 - Agent executions go through the same execution queue and WebSocket mirror as Positron's own, and
   are preceded by a `KernelMessage::ExecutionRequested` event naming the agent. That event buffers
   while no client is connected, so a window that reopens learns who ran the code it is seeing.
@@ -235,7 +239,10 @@ separate from the main API transport, because agents need a URL.
   recently active on a tie. It ignores connection files whose `version` is not 1. It resolves lazily and
   again after a refusal, and answers the handshake, tool list, and tool calls itself while no
   endpoint answers, so an agent never has to reconnect. Stdout carries the protocol; logs go to
-  stderr. A request is retried only when it never reached a handler.
+  stderr. A request is retried only when it never reached a handler. When a direct connection
+  fails, it retries through the HTTP proxy in `http_proxy`/`all_proxy` (either case) if that proxy
+  is on loopback, sending any credentials in its URL as `Proxy-Authorization`, which is how agents in a network sandbox reach the endpoint; a remote proxy is
+  never used, since it would be handed the token.
 - Connected agents are known through presence: for as long as it runs, the bridge holds
   `GET /mcp/w/<id>/presence` open, describing itself in the query string (`name`, `version`,
   `pid`, `cwd`). The workspace lists it while the response is open and drops it when the
